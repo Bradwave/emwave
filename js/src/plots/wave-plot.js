@@ -217,7 +217,9 @@ let wavePlot = function (id) {
                 cellData[i][j] = {
                     x: i * cellSize + .5 * cellSize,
                     y: j * cellSize + .5 * cellSize,
-                    intensity: Array(avgTime).fill(0)
+                    intensity: new Float32Array(avgTime),
+                    idx: 0,
+                    lastK: 0
                 }
             }
         }
@@ -302,10 +304,14 @@ let wavePlot = function (id) {
         const velocityMagnitude = velocity.x * velocity.x + velocity.y * velocity.y;
         if (velocityMagnitude > maxVelocity * maxVelocity) {
             // Normalizes the velocity vector and multiply by maximum value
-            velocity.x = velocity.x / Math.sqrt(velocityMagnitude) * maxVelocity;
-            velocity.y = velocity.y / Math.sqrt(velocityMagnitude) * maxVelocity;
+            const scale = maxVelocity / Math.sqrt(velocityMagnitude);
+            velocity.x *= scale;
+            velocity.y *= scale;
         }
     }
+
+    const TWO_PI = Math.PI * 2;
+    const ZERO_VEC = { x: 0, y: 0 };
 
     /**
      * Draws the plot.
@@ -315,66 +321,97 @@ let wavePlot = function (id) {
         // Clears the canvas
         publicAPIs.clearPlot();
 
-        // Sets the color of the electric field
-        // ctx.fillStyle = "rgb(150, 150, 150)";
+        const cPerFrame = c / 60;
+        const invCPerFrame = 60 / c;
+        const maxK = eventsSize - 1;
 
         // Loops every field cell
         for (let i = 0; i < gridSize.x; i++) {
+            const col = cellData[i];
             for (let j = 0; j < gridSize.y; j++) {
                 // Gets the cell center coordinates
-                const fieldCell = cellData[i][j];
+                const fieldCell = col[j];
+                const fx = fieldCell.x;
+                const fy = fieldCell.y;
 
-                let fieldIntensity = 0;
-                let distanceToCharge;
-                let distanceToChargeAbs;
-                let retardedAcceleration;
+                let dx = 0;
+                let dy = 0;
+                let distSq = 0;
+                let retardedAcceleration = ZERO_VEC;
 
                 if (isTrulyRelativistic) {
-                    // If the simulation is truly relativistic, looks event at distance c * t', where t' is the event time
-                    for (let k = 0; k < eventsSize; k++) {
-                        // Computes the distance to charge position at time t'
-                        distanceToCharge = { x: fieldCell.x - positions[k].x, y: fieldCell.y - positions[k].y };
-                        distanceToChargeAbs = Math.sqrt(distanceToCharge.x ** 2 + distanceToCharge.y ** 2);
-                        // Computes difference between the distance to the charge and c * t'
-                        const distanceDelta = Math.abs(distanceToChargeAbs - c * k / 60);
-
-                        if (distanceDelta < cellSize) {
-                            // Stores the retarded acceleration if the difference is lower the the cell size
+                    // Check near previous matched frame index first (O(1) in typical frames)
+                    let matched = false;
+                    const startK = Math.max(0, fieldCell.lastK - 2);
+                    const endK = Math.min(maxK, fieldCell.lastK + 3);
+                    for (let k = startK; k <= endK; k++) {
+                        const pos = positions[k];
+                        const tdx = fx - pos.x;
+                        const tdy = fy - pos.y;
+                        const tSq = tdx * tdx + tdy * tdy;
+                        if (Math.abs(Math.sqrt(tSq) - cPerFrame * k) < cellSize) {
+                            dx = tdx;
+                            dy = tdy;
+                            distSq = tSq;
                             retardedAcceleration = accelerations[k];
-                            k = eventsSize;
+                            fieldCell.lastK = k;
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched) {
+                        for (let k = 0; k < eventsSize; k++) {
+                            const pos = positions[k];
+                            const tdx = fx - pos.x;
+                            const tdy = fy - pos.y;
+                            const tSq = tdx * tdx + tdy * tdy;
+                            if (Math.abs(Math.sqrt(tSq) - cPerFrame * k) < cellSize) {
+                                dx = tdx;
+                                dy = tdy;
+                                distSq = tSq;
+                                retardedAcceleration = accelerations[k];
+                                fieldCell.lastK = k;
+                                break;
+                            }
                         }
                     }
                 } else {
                     // Computes the distance
-                    distanceToCharge = { x: fieldCell.x - charge.x, y: fieldCell.y - charge.y };
-                    distanceToChargeAbs = Math.sqrt(distanceToCharge.x ** 2 + distanceToCharge.y ** 2);
+                    dx = fx - charge.x;
+                    dy = fy - charge.y;
+                    distSq = dx * dx + dy * dy;
                     // Computes the retarded acceleration, assuming the particle isn't moving much
-                    retardedAcceleration = accelerations[Math.round(60 * distanceToChargeAbs / c)];
+                    const k = Math.min(maxK, Math.round(Math.sqrt(distSq) * invCPerFrame));
+                    retardedAcceleration = accelerations[k] || ZERO_VEC;
                 }
 
-                // Computes the sine of the angle between the charged and the retarded acceleration
-                const distanceAngle = Math.atan2(distanceToCharge.x, distanceToCharge.y);
-                const accelerationAngle = Math.atan2(retardedAcceleration.x, retardedAcceleration.y);
-                const angleFactor = Math.sin(distanceAngle - accelerationAngle);
+                // |sin(theta_d - theta_a)| * |a| / |d| === |dx * ay - dy * ax| / (dx^2 + dy^2)
+                const fieldIntensity = distSq > 1e-6
+                    ? Math.abs(dx * retardedAcceleration.y - dy * retardedAcceleration.x) / distSq
+                    : 0;
 
-                // Computes the field intensity, approximated by sin(angle) * acceleration / distance
-                fieldIntensity = Math.abs(angleFactor)
-                    * Math.sqrt(retardedAcceleration.x ** 2 + retardedAcceleration.y ** 2) / distanceToChargeAbs;
+                // Circular buffer for recent intensity history (replaces per-cell unshift/pop/spread)
+                const hist = fieldCell.intensity;
+                const prevIdx = fieldCell.idx;
+                const oldestIntensity = hist[prevIdx];
+                hist[prevIdx] = fieldIntensity;
+                fieldCell.idx = (prevIdx + 1) % avgTime;
 
-                // Stores the intensity of the current field cell
-                fieldCell.intensity.unshift(fieldIntensity);
-                if (fieldCell.intensity.length > avgTime - 1) fieldCell.intensity.pop();
+                let maxIntensity = 0;
+                for (let h = 0; h < avgTime; h++) {
+                    if (hist[h] > maxIntensity) maxIntensity = hist[h];
+                }
+                const intensityChange = maxIntensity > 0
+                    ? Math.abs(fieldIntensity - oldestIntensity) / maxIntensity
+                    : 0;
 
-                // Computes the 
-                const intensityChange = Math.abs(fieldIntensity - fieldCell.intensity[avgTime - 1]) / Math.max(...fieldCell.intensity);
-                // intensityChange = 1 - (intensityChange > 1 ? 1 : intensityChange);
+                // Sets the cell field dot radius
+                let radius = 40 * fieldIntensity;
+                if (radius < 0.35) continue;
+                radius = radius > 20 ? cellSize : (radius > 3 ? Math.round(radius) : radius);
 
                 // Sets the color coefficient for the cell field dot
                 const colorFactor = constrain(fieldIntensity, 0, 1);
-
-                // Sets the cell field dot radius
-                let radius = 0 + 40 * fieldIntensity;
-                radius = radius > 20 ? cellSize : (radius > 3 ? Math.round(radius) : radius);
 
                 ctx.beginPath();
                 // Sets the field cell dot color
@@ -384,9 +421,8 @@ let wavePlot = function (id) {
                     + (30 + 60 * colorFactor) + '%)';
 
                 // Draws the field cell dot
-                ctx.arc(fieldCell.x, fieldCell.y, radius, 0, 360);
+                ctx.arc(fx, fy, radius, 0, TWO_PI);
                 ctx.fill();
-                ctx.closePath();
             }
         }
 
@@ -409,9 +445,8 @@ let wavePlot = function (id) {
         // Draws the charged particle
         ctx.beginPath();
         ctx.fillStyle = "rgb(255, 255, 255)";
-        ctx.arc(charge.x, charge.y, 10, 0, 360);
+        ctx.arc(charge.x, charge.y, 10, 0, TWO_PI);
         ctx.fill();
-        ctx.closePath();
     }
 
     /**
@@ -419,11 +454,7 @@ let wavePlot = function (id) {
      */
     publicAPIs.clearPlot = () => {
         ctx.fillStyle = "#000000";
-
-        ctx.beginPath();
-        ctx.rect(0, 0, width, height);
-        ctx.fill();
-        ctx.closePath();
+        ctx.fillRect(0, 0, width, height);
     }
 
     // Returns public methods
