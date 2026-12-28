@@ -218,8 +218,7 @@ let wavePlot = function (id) {
                     x: i * cellSize + .5 * cellSize,
                     y: j * cellSize + .5 * cellSize,
                     intensity: new Float32Array(avgTime),
-                    idx: 0,
-                    lastK: 0
+                    idx: 0
                 }
             }
         }
@@ -340,39 +339,17 @@ let wavePlot = function (id) {
                 let retardedAcceleration = ZERO_VEC;
 
                 if (isTrulyRelativistic) {
-                    // Check near previous matched frame index first (O(1) in typical frames)
-                    let matched = false;
-                    const startK = Math.max(0, fieldCell.lastK - 2);
-                    const endK = Math.min(maxK, fieldCell.lastK + 3);
-                    for (let k = startK; k <= endK; k++) {
+                    // If the simulation is truly relativistic, looks event at distance c * t', where t' is the event time
+                    for (let k = 0; k < eventsSize; k++) {
+                        // Computes the distance to charge position at time t'
                         const pos = positions[k];
-                        const tdx = fx - pos.x;
-                        const tdy = fy - pos.y;
-                        const tSq = tdx * tdx + tdy * tdy;
-                        if (Math.abs(Math.sqrt(tSq) - cPerFrame * k) < cellSize) {
-                            dx = tdx;
-                            dy = tdy;
-                            distSq = tSq;
+                        dx = fx - pos.x;
+                        dy = fy - pos.y;
+                        distSq = dx * dx + dy * dy;
+                        if (Math.abs(Math.sqrt(distSq) - cPerFrame * k) < cellSize) {
+                            // Stores the retarded acceleration if the difference is lower the the cell size
                             retardedAcceleration = accelerations[k];
-                            fieldCell.lastK = k;
-                            matched = true;
                             break;
-                        }
-                    }
-                    if (!matched) {
-                        for (let k = 0; k < eventsSize; k++) {
-                            const pos = positions[k];
-                            const tdx = fx - pos.x;
-                            const tdy = fy - pos.y;
-                            const tSq = tdx * tdx + tdy * tdy;
-                            if (Math.abs(Math.sqrt(tSq) - cPerFrame * k) < cellSize) {
-                                dx = tdx;
-                                dy = tdy;
-                                distSq = tSq;
-                                retardedAcceleration = accelerations[k];
-                                fieldCell.lastK = k;
-                                break;
-                            }
                         }
                     }
                 } else {
@@ -392,10 +369,10 @@ let wavePlot = function (id) {
 
                 // Circular buffer for recent intensity history (replaces per-cell unshift/pop/spread)
                 const hist = fieldCell.intensity;
-                const prevIdx = fieldCell.idx;
-                const oldestIntensity = hist[prevIdx];
-                hist[prevIdx] = fieldIntensity;
-                fieldCell.idx = (prevIdx + 1) % avgTime;
+                hist[fieldCell.idx] = fieldIntensity;
+                fieldCell.idx = (fieldCell.idx + 1) % avgTime;
+                // The next slot to be overwritten holds the oldest intensity
+                const oldestIntensity = hist[fieldCell.idx];
 
                 let maxIntensity = 0;
                 for (let h = 0; h < avgTime; h++) {
@@ -407,7 +384,8 @@ let wavePlot = function (id) {
 
                 // Sets the cell field dot radius
                 let radius = 40 * fieldIntensity;
-                if (radius < 0.35) continue;
+                // Skips dots too small to be visible
+                if (radius < 0.1) continue;
                 radius = radius > 20 ? cellSize : (radius > 3 ? Math.round(radius) : radius);
 
                 // Sets the color coefficient for the cell field dot
