@@ -11,9 +11,72 @@ body, html {
     height: 100%;
 }
 
+:root {
+    --background: #000000;
+    --text: #aaaaaa;
+    --ink: #ffffff;
+    --accent: #B01A00;
+    color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+    --background: #ffffff;
+    --text: #555555;
+    --ink: #000000;
+    color-scheme: light;
+}
+
+/* The buttons in the corner (js/src/theme.js) */
+
+#view-buttons {
+    position: fixed;
+    z-index: 100;
+    top: 10px;
+    right: 10px;
+    display: flex;
+}
+
+#view-buttons button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+}
+
+#view-buttons button[hidden] {
+    display: none;
+}
+
+@media (hover: hover) {
+    #view-buttons button:hover {
+        color: var(--accent);
+    }
+}
+
+/* What to do, until it is done */
+
+#hint {
+    position: fixed;
+    z-index: 10;
+    top: calc(50% + 40px);
+    width: 100%;
+    color: var(--text);
+    font: 14px 'Roboto Mono', monospace;
+    text-align: center;
+    pointer-events: none;
+}
+
 /* -- Canvases -- */
 
 #canvas-wave {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
     position: absolute;
     width: 100%;
     height: 100%;
@@ -30,9 +93,9 @@ body, html {
 .loader {
     margin: 4px;
     text-indent: 0em;
-    border-top: 1.75em solid #ffffff15;
-    border-right: 1.75em solid #ffffff15;
-    border-bottom: 1.75em solid #ffffff15;
+    border-top: 1.75em solid color-mix(in srgb, var(--ink) 9%, transparent);
+    border-right: 1.75em solid color-mix(in srgb, var(--ink) 9%, transparent);
+    border-bottom: 1.75em solid color-mix(in srgb, var(--ink) 9%, transparent);
     transform: translateZ(0);
     animation: load 1.1s infinite linear;
     animation-play-state: paused;
@@ -55,7 +118,7 @@ body, html {
     position: absolute;
     z-index: 8;
     font-size: 2px;
-    border-left: 1.75em solid #ffffff90;
+    border-left: 1.75em solid color-mix(in srgb, var(--ink) 56%, transparent);
     opacity: 0;
 }
 
@@ -65,7 +128,7 @@ body, html {
     top: 6pt;
     left: 2pt;
     font-size: 3px;
-    border-left: 1.75em solid #ffffff90;
+    border-left: 1.75em solid color-mix(in srgb, var(--ink) 56%, transparent);
     opacity: 1;
     visibility: visible;
     animation-play-state: running;

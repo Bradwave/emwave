@@ -104,14 +104,27 @@ const plotsManager = new function () {
     |   Inputs for the plots
     */
     
+    // Pause button
+    const playPause = document.getElementById("play-pause");
+
+    playPause.onclick = () => {
+        // Turns pause button into play and viceversa
+        const isPlaying = plots.get('wave').toggleAnimation();
+        playPause.textContent = isPlaying ? "pause" : "play_arrow";
+        playPause.title = isPlaying ? "Pause (P)" : "Play (P)";
+        playPause.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+    }
+
     // On key down
     document.addEventListener('keydown', (e) => {
-        switch (e.code) {
-            case "KeyP":
-                // Turns play button into pause and viceversa
-                // playPause.innerHTML = isPlaying ? "play_arrow" : "pause";
-                plots.get('wave').toggleAnimation();
+        if (e.code === "KeyP" && !e.repeat && !e.ctrlKey && !e.metaKey) {
+            playPause.click();
         }
+    });
+
+    // On theme change
+    window.addEventListener("themechange", () => {
+        plots.forEach(plot => plot.drawPlot());
     });
 
     /**
