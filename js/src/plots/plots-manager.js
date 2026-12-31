@@ -187,15 +187,18 @@ const plotsManager = new function () {
      * Updates the input boxes and the respective variables.
      */
     function updateInputBoxes() {
-        speedOfLight = constrain(getInputNumber(plotInputs, 'speed-of-light'), 50, Infinity);
-        cellSize = constrain(getInputNumber(plotInputs, 'cell-size'), 5, 1000);
-        fieldMagnitude = constrain(getInputNumber(plotInputs, 'field-magnitude'), 0, 100);
+        speedOfLight = getInputNumber(plotInputs, 'speed-of-light', speedOfLight, 50, Infinity);
+        cellSize = getInputNumber(plotInputs, 'cell-size', cellSize, 5, 1000);
+        fieldMagnitude = getInputNumber(plotInputs, 'field-magnitude', fieldMagnitude, 0, 100);
     }
 
     /**
      * Update plot when input boxes change.
      */
     function changePlots() {
+        // Nothing to change while the page is loading
+        if (plots.size === 0) return;
+
         plots.forEach(plot => {
             // Pauses the animation
             plot.pauseAnimation();
@@ -208,6 +211,8 @@ const plotsManager = new function () {
             setLoadingStyle(false);
 
             publicAPIs.update();
+            // The simulation starts again after a change
+            updatePlayPause();
         }, waitTime);
     }
 
@@ -217,13 +222,12 @@ const plotsManager = new function () {
 
     // On key down
     document.addEventListener('keydown', (e) => {
+        // Not while writing in a box, and not with a shortcut of the browser
+        if (e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey) return;
+
         switch (e.code) {
             case "KeyP":
-                // Turns play button into pause and viceversa
-                plots.forEach(plot => {
-                    plot.toggleAnimation();
-                })
-                playPauseButton.innerHTML = plots.get('wave').isRunning() ? "pause" : "play_arrow";
+                playPauseButton.click();
                 break;
             case "KeyN":
                 // Plays the next frame
@@ -253,7 +257,15 @@ const plotsManager = new function () {
             // Rotates the collapse symbol
             toggleControlsPanelButton.style.transform = "rotate(0)";
         }
+        toggleControlsPanelButton.title = controlsPanelVisible ? "Hide the controls" : "Show the controls";
+        toggleControlsPanelButton.setAttribute("aria-label", toggleControlsPanelButton.title);
+        toggleControlsPanelButton.setAttribute("aria-expanded", controlsPanelVisible);
     }
+
+    // On theme change
+    window.addEventListener("themechange", () => {
+        plots.forEach(plot => plot.drawPlot());
+    });
 
     // Listener for bottle to toggle between the relativistic model and the non relativistic one
     relativisticToggle.onclick = () => {
@@ -265,7 +277,7 @@ const plotsManager = new function () {
      */
     function toggleRelativistic() {
         plots.get('wave').toggleRelativistic();
-        relativisticToggle.style.color = plots.get('wave').isRelativistic() ? "#f7f7f7" : "#686868";
+        relativisticToggle.setAttribute("aria-pressed", plots.get('wave').isRelativistic());
     }
 
     // Plays and pauses the simulation
@@ -273,7 +285,17 @@ const plotsManager = new function () {
         plots.forEach(plot => {
             plot.toggleAnimation();
         })
-        playPauseButton.innerHTML = plots.get('wave').isRunning() ? "pause" : "play_arrow";
+        updatePlayPause();
+    }
+
+    /**
+     * Turns the pause button into play and viceversa.
+     */
+    function updatePlayPause() {
+        const isRunning = plots.get('wave').isRunning();
+        playPauseButton.innerHTML = isRunning ? "pause" : "play_arrow";
+        playPauseButton.title = isRunning ? "Pause (P)" : "Play (P)";
+        playPauseButton.setAttribute("aria-label", isRunning ? "Pause" : "Play");
     }
 
     // Advances the simulation to the next frame
@@ -284,10 +306,14 @@ const plotsManager = new function () {
     /**
      * Converts the input value to float and sets the input box value.
      * @param {*} id Id of the input box. 
+     * @param {Number} oldValue Value to keep if what is written isn't a number.
+     * @param {Number} min Minimum value.
+     * @param {Number} max Maximum value.
      * @returns Returns the float value of the input box.
      */
-    const getInputNumber = (inputsMap, id) => {
+    const getInputNumber = (inputsMap, id, oldValue, min, max) => {
         let newValue = parseFloat(inputsMap.get(id).value);
+        newValue = isNaN(newValue) ? oldValue : constrain(newValue, min, max);
         inputsMap.get(id).value = newValue;
         return newValue;
     }

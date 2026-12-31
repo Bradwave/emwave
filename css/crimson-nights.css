@@ -44,6 +44,23 @@
     --accent: #B01A00;
     --primary: #f7f7f7;
     --secondary: #686868;
+    --label: #b5b5b5;
+    --bubble: #ffffff50;
+    --loader: #ffffff90;
+    --loader-back: #ffffff15;
+    color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+    --background: #ffffff;
+    --hidden: #cccccc;
+    --primary: #111111;
+    --secondary: #6a6a6a;
+    --label: #555555;
+    --bubble: #00000018;
+    --loader: #00000090;
+    --loader-back: #00000015;
+    color-scheme: light;
 }
 
 /* -- Selection -- */
@@ -93,7 +110,7 @@
 *:focus-visible:not(input.input-box) {
     outline: none;
     border-radius: 5px;
-    box-shadow: 0 0 20px #00000030;
+    box-shadow: 0 0 0 2px var(--accent);
 }
 
 /* -- 2.1 Body -- */
@@ -103,8 +120,12 @@ body, html, canvas, #page-container, #plot-container {
     padding: 0;
 }
 
+body {
+    overflow: hidden;
+}
+
 body, html {
-    background-color: #000000;
+    background-color: var(--background);
     width: 100%;
     height: 100%;
 }
@@ -135,7 +156,7 @@ body {
     display: -moz-inline-grid;
     display: inline-grid;
     place-items: center;
-    background-color: #ffffff50;
+    background-color: var(--bubble);
     border-radius: 25px;
     padding-left: 10pt;
     padding-right: 10pt;
@@ -146,7 +167,7 @@ body {
     display: -moz-inline-grid;
     display: inline-grid;
     place-items: center;
-    background-color: #ffffff50;
+    background-color: var(--bubble);
     border-radius: 25px;
     padding-left: 5pt;
     padding-right: 5pt;
@@ -209,9 +230,9 @@ canvas.plot.stacked {
 .loader {
     margin: 4px;
     text-indent: 0em;
-    border-top: 1.75em solid #ffffff15;
-    border-right: 1.75em solid #ffffff15;
-    border-bottom: 1.75em solid #ffffff15;
+    border-top: 1.75em solid var(--loader-back);
+    border-right: 1.75em solid var(--loader-back);
+    border-bottom: 1.75em solid var(--loader-back);
     transform: translateZ(0);
     animation: load 1.1s infinite linear;
     animation-play-state: paused;
@@ -234,7 +255,7 @@ canvas.plot.stacked {
     position: absolute;
     z-index: 8;
     font-size: 2px;
-    border-left: 1.75em solid #ffffff90;
+    border-left: 1.75em solid var(--loader);
     opacity: 0;
 }
 
@@ -244,7 +265,7 @@ canvas.plot.stacked {
     top: 6pt;
     left: 2pt;
     font-size: 3px;
-    border-left: 1.75em solid #ffffff90;
+    border-left: 1.75em solid var(--loader);
     opacity: 1;
     visibility: visible;
     animation-play-state: running;
@@ -316,17 +337,32 @@ input[type=number] {
 }
 
 .material-symbols-outlined.label {
-    color: #b5b5b5;
+    color: var(--label);
 }
 
 .material-symbols-outlined.button:hover {
     color: #d43417;
 }
 
+button.material-symbols-outlined {
+    background: none;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
 .material-symbols-outlined.button {
-    color: #b5b5b5;
+    color: var(--label);
     cursor: pointer;
     transition: all .1 ease-in-out !important;
+}
+
+#relativistic-toggle[aria-pressed="true"] {
+    color: var(--primary);
+}
+
+#relativistic-toggle[aria-pressed="false"] {
+    color: var(--secondary);
 }
 
 #toggle-controls-panel {
@@ -348,4 +384,58 @@ input[type=number] {
 
 #refresh-page:hover {
     color: #e33e20;
+}
+
+/* -- 2.6 Theme and full screen, and the hint -- */
+
+#view-buttons {
+    position: fixed;
+    top: 6px;
+    right: 10px;
+    display: flex;
+}
+
+#view-buttons button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--label);
+    cursor: pointer;
+}
+
+#view-buttons button[hidden] {
+    display: none;
+}
+
+#hint {
+    position: fixed;
+    top: calc(50% + 40px);
+    width: 100%;
+    text-align: center;
+    font-size: 14px;
+    pointer-events: none;
+}
+
+#hint[hidden] {
+    display: block;
+    opacity: 0;
+}
+
+@media (hover: hover) {
+    #view-buttons button:hover {
+        color: #d43417;
+    }
+}
+
+/* The controls take the whole width on a phone */
+@media (max-width: 600px) {
+    #view-buttons {
+        top: auto;
+        bottom: 10px;
+    }
 }

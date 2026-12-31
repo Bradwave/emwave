@@ -203,52 +203,35 @@ let wavePlot = function (id, options = {
 
     // Canvas listeners
 
-    // On mouse down
-    plotContainer.onmousedown = (e) => {
+    // On mouse down, or finger on the screen
+    plotContainer.onpointerdown = (e) => {
         if (e.button == 0) {
             mouseDown = true;
+            storePosition(e);
+            plotContainer.setPointerCapture(e.pointerId);
+            document.getElementById("hint").hidden = true;
         }
     }
 
-    // On mouse up
-    plotContainer.onmouseup = (e) => {
-        if (e.button == 0) {
-            mouseDown = false;
-        }
-    }
-
-    // On mouse move
-    plotContainer.onmousemove = (e) => {
-        mouse.x = e.clientX * dpi;
-        mouse.y = e.clientY * dpi;
-    }
-
-    // On touch start
-    plotContainer.ontouchstart = (e) => {
-        mouseDown = true;
-        storeTouchPosition(e);
-    }
-
-    // On touch end
-    plotContainer.ontouchend = () => {
+    // On mouse or finger up
+    plotContainer.onpointerup = plotContainer.onpointercancel = () => {
         mouseDown = false;
     }
 
-    // On touch move
-    plotContainer.ontouchmove = (e) => {
-        storeTouchPosition(e);
+    // On mouse or finger move
+    plotContainer.onpointermove = (e) => {
+        storePosition(e);
     }
 
     /**
-     * Stores the touch events.
+     * Stores the position of the mouse, or of the finger.
      * @param {*} e Event
      */
-    const storeTouchPosition = (e) => {
-        e.preventDefault();
-        let touches = e.changedTouches;
+    const storePosition = (e) => {
+        if (!e.isPrimary) return;
 
-        mouse.x = touches[0].pageX * dpi;
-        mouse.y = touches[0].pageY * dpi;
+        mouse.x = e.clientX * dpi;
+        mouse.y = e.clientY * dpi;
     }
 
     /**
@@ -455,6 +438,11 @@ let wavePlot = function (id, options = {
     let fieldCell;
 
     /**
+     * True if the theme is light, false otherwise.
+     */
+    let isLight = false;
+
+    /**
      * Draws the field.
      */
     function drawField() {
@@ -484,7 +472,7 @@ let wavePlot = function (id, options = {
         ctx.fillStyle = 'hsl('
             + Math.round(-20 + (1 - intensityChange) * 300) + ','
             + Math.round(20 + 80 * colorFactor) + '%,'
-            + Math.round(30 + 60 * colorFactor) + '%)';
+            + Math.round(isLight ? 70 - 40 * colorFactor : 30 + 60 * colorFactor) + '%)';
 
         // Draws the field cell dot
         ctx.arc(fieldCell.x, fieldCell.y, radius, 0, 360);
@@ -498,6 +486,10 @@ let wavePlot = function (id, options = {
         // Clears the canvas
         publicAPIs.clearPlot();
 
+        // On white, the stronger the field the darker the dots
+        isLight = document.documentElement.dataset.theme === "light";
+        const ink = isLight ? "#000000" : "#ffffff";
+
         // Checks if the simulation has to be relativistic or not relativistic
         if (relativistic) {
             // Loops every field cell
@@ -506,8 +498,10 @@ let wavePlot = function (id, options = {
                     // Gets the cell center coordinates
                     fieldCell = cellData[i][j];
 
-                    fieldIntensity = 0
-                    
+                    fieldIntensity = 0;
+                    // No acceleration, if it happened too long ago
+                    chargeAcceleration = { magnitude: 0, angle: 0 };
+
                     // If the simulation is truly relativistic, looks event at distance c * t', where t' is the event time
                     for (let k = 0; k < eventsSize; k++) {
                         // Computes the distance to charge position at time t'
@@ -548,7 +542,7 @@ let wavePlot = function (id, options = {
         }
 
         ctx.beginPath();
-        ctx.strokeStyle = "rgb(255, 255, 255)";
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 2;
         ctx.moveTo(charge.x, charge.y);
         ctx.lineTo(charge.x + velocity.x, charge.y + velocity.y);
@@ -564,7 +558,7 @@ let wavePlot = function (id, options = {
 
         // Draws the charged particle
         ctx.beginPath();
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = ink;
         ctx.arc(charge.x, charge.y, 10, 0, 360);
         ctx.fill();
     }
@@ -573,7 +567,7 @@ let wavePlot = function (id, options = {
      * Clears the plot.
      */
     publicAPIs.clearPlot = () => {
-        ctx.fillStyle = "#000000";
+        ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#ffffff" : "#000000";
 
         ctx.beginPath();
         ctx.rect(0, 0, width, height);
@@ -602,7 +596,6 @@ let wavePlot = function (id, options = {
 
     // Runs the animation
     publicAPIs.update(options);
-    animate();
 
     // Returns public methods
     return publicAPIs;
