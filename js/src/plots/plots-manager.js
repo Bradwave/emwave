@@ -28,93 +28,51 @@ const plotsManager = new function () {
     const loaders = [...document.getElementsByName("plot-loader")];
 
     /**
-     * Button to toggle the controls panel.
-     */
-    const toggleControlsPanelButton = document.getElementById("toggle-controls-panel");
-
-    /**
-     * Controls panel.
-     */
-    const controlsPanel = document.getElementById("controls-panel");
-
-    /**
-     * Button to play and pause the simulation.
-     */
-    const playPauseButton = document.getElementById("play-pause");
-
-    /**
-     * Button to play the next frame of the simulation.
-     */
-    const nextFrameButton = document.getElementById("next-frame");
-
-    /**
-     * Relativistic toggle button.
-     */
-    const relativisticToggle = document.getElementById("relativistic-toggle");
-
-
-    /**
-     * True fi the control panel is visible, false otherwise.
-     */
-    let controlsPanelVisible = true;
-
-    /**
-     * Speed of light.
-     */
-    let speedOfLight = 600;
-
-    /**
-     * Size of the field cell.
-     */
-    let cellSize = 30;
-
-    /**
-     * Filed intensity multiplier.
-     */
-    let fieldMagnitude = 1;
-
-    /**
      * Plots.
      */
     let plots = new Map();
 
     // Creates the plots.
     publicAPIs.createPlots = function () {
-        // Creates the electromagnetic wave plot
+        // Field plot
         plots.set(
             'wave',
-            new wavePlot("wave", {
-                speedOfLight: speedOfLight,
-                cellSize: cellSize,
-                fieldMagnitude: fieldMagnitude,
-                plotContainer: document.getElementById("plot-container")
-            })
+            new wavePlot("wave")
         );
+        plots.get('wave').update();
     }
 
     /**
      * Updates the plots.
      */
     publicAPIs.update = function () {
-        updateInputBoxes();
-
-        // Updates the electromagnetic wave plot
-        plots.get('wave').update({
-            speedOfLight: speedOfLight,
-            cellSize: cellSize,
-            fieldMagnitude: fieldMagnitude
-        });
+        // Updates here
     }
 
     // On window resize
     window.onresize = () => {
-        changePlots();
+        plots.forEach(plot => {
+            // Clear the canvas
+            plot.clearPlot();
+        });
+
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            setLoadingStyle(false);
+
+            plots.forEach(plot => {
+                // Resize the after waiting (for better performances)
+                plot.resizeCanvas();
+                // Draws the plot
+                plot.drawPlot();
+            });
+        }, waitTime);
     }
 
     // Sets the loading mode
-    function setLoadingStyle(isLoading) {
+    function setLoadingStyle(isLoading, opacity = 0) {
         if (isLoading) {
-            canvases.forEach((canvas) => {
+            canvases.forEach((canvas, i) => {
                 // Hides the canvases
                 canvas.style.opacity = 0;
                 canvas.style.visibility = "hidden";
@@ -145,12 +103,22 @@ const plotsManager = new function () {
     /*_______________________________________
     |   Inputs for the plots
     */
+    
+    // On key down
+    document.addEventListener('keydown', (e) => {
+        switch (e.code) {
+            case "KeyP":
+                // Turns play button into pause and viceversa
+                // playPause.innerHTML = isPlaying ? "play_arrow" : "pause";
+                plots.get('wave').toggleAnimation();
+        }
+    });
 
     /**
      * Ids of input boxes for the plots.
      */
     let inputIds = [
-        'speed-of-light', 'cell-size', 'field-magnitude'
+        
     ];
 
     /**
@@ -166,154 +134,30 @@ const plotsManager = new function () {
     // Sets listeners for input boxes
     plotInputs.forEach((input) => {
         input.onkeyup = (e) => {
-            if (e.code === "Enter" && !e.ctrlKey) {
-                changePlots();
+            if (e.code === "Enter" && !autoRefresh && !e.ctrlKey) {
+                // Update here
             }
         }
 
         input.onchange = () => {
-            changePlots();
+            if (autoRefresh) ; // Update here
         }
     });
-
-    // Updates the parameters when ctrl+Enter is pressed
-    document.onkeyup = (e) => {
-        if (e.ctrlKey && e.code === "Enter") {
-            changePlots();
-        }
-    }
 
     /**
      * Updates the input boxes and the respective variables.
      */
     function updateInputBoxes() {
-        speedOfLight = getInputNumber(plotInputs, 'speed-of-light', speedOfLight, 50, Infinity);
-        cellSize = getInputNumber(plotInputs, 'cell-size', cellSize, 5, 1000);
-        fieldMagnitude = getInputNumber(plotInputs, 'field-magnitude', fieldMagnitude, 0, 100);
-    }
-
-    /**
-     * Update plot when input boxes change.
-     */
-    function changePlots() {
-        // Nothing to change while the page is loading
-        if (plots.size === 0) return;
-
-        plots.forEach(plot => {
-            // Pauses the animation
-            plot.pauseAnimation();
-            // Clears the canvas
-            plot.clearPlot();
-        });
-
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(() => {
-            setLoadingStyle(false);
-
-            publicAPIs.update();
-            // The simulation starts again after a change
-            updatePlayPause();
-        }, waitTime);
-    }
-
-    /*_______________________________________
-    |   Buttons and key listeners
-    */
-
-    // On key down
-    document.addEventListener('keydown', (e) => {
-        // Not while writing in a box, and not with a shortcut of the browser
-        if (e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey) return;
-
-        switch (e.code) {
-            case "KeyP":
-                playPauseButton.click();
-                break;
-            case "KeyN":
-                // Plays the next frame
-                plots.forEach(plot => {
-                    plot.nextFrame();
-                })
-                break;
-            case "KeyR":
-                toggleRelativistic();
-                break;
-        }
-    });
-
-    // Displays and hide the controls panel
-    toggleControlsPanelButton.onclick = () => {
-        if (controlsPanelVisible) {
-            controlsPanelVisible = false;
-            // Translates the controls panel
-            controlsPanel.style.transform =
-                "translate(" + (-controlsPanel.offsetWidth + toggleControlsPanelButton.offsetWidth) + "px, 0px)";
-            // Rotates the collapse symbol
-            toggleControlsPanelButton.style.transform = "rotate(180deg)";
-        } else {
-            controlsPanelVisible = true;
-            // Translates the controls panel
-            controlsPanel.style.transform = "translate(0px, 0px)";
-            // Rotates the collapse symbol
-            toggleControlsPanelButton.style.transform = "rotate(0)";
-        }
-        toggleControlsPanelButton.title = controlsPanelVisible ? "Hide the controls" : "Show the controls";
-        toggleControlsPanelButton.setAttribute("aria-label", toggleControlsPanelButton.title);
-        toggleControlsPanelButton.setAttribute("aria-expanded", controlsPanelVisible);
-    }
-
-    // On theme change
-    window.addEventListener("themechange", () => {
-        plots.forEach(plot => plot.drawPlot());
-    });
-
-    // Listener for bottle to toggle between the relativistic model and the non relativistic one
-    relativisticToggle.onclick = () => {
-        toggleRelativistic();
-    }
-
-    /**
-     * Toggles between the relativistic model for the simulation and the non relativistic one
-     */
-    function toggleRelativistic() {
-        plots.get('wave').toggleRelativistic();
-        relativisticToggle.setAttribute("aria-pressed", plots.get('wave').isRelativistic());
-    }
-
-    // Plays and pauses the simulation
-    playPauseButton.onclick = () => {
-        plots.forEach(plot => {
-            plot.toggleAnimation();
-        })
-        updatePlayPause();
-    }
-
-    /**
-     * Turns the pause button into play and viceversa.
-     */
-    function updatePlayPause() {
-        const isRunning = plots.get('wave').isRunning();
-        playPauseButton.innerHTML = isRunning ? "pause" : "play_arrow";
-        playPauseButton.title = isRunning ? "Pause (P)" : "Play (P)";
-        playPauseButton.setAttribute("aria-label", isRunning ? "Pause" : "Play");
-    }
-
-    // Advances the simulation to the next frame
-    nextFrameButton.onclick = () => {
-        plots.get('wave').nextFrame();
+        
     }
 
     /**
      * Converts the input value to float and sets the input box value.
      * @param {*} id Id of the input box. 
-     * @param {Number} oldValue Value to keep if what is written isn't a number.
-     * @param {Number} min Minimum value.
-     * @param {Number} max Maximum value.
      * @returns Returns the float value of the input box.
      */
-    const getInputNumber = (inputsMap, id, oldValue, min, max) => {
+    const getInputNumber = (inputsMap, id) => {
         let newValue = parseFloat(inputsMap.get(id).value);
-        newValue = isNaN(newValue) ? oldValue : constrain(newValue, min, max);
         inputsMap.get(id).value = newValue;
         return newValue;
     }
