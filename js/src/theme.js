@@ -33,9 +33,15 @@
 
     function apply(theme) {
         if (root.dataset.theme === theme) return;
+        // At once: with "* { transition }" every element would wait for the one around it, one after the other
+        const still = document.createElement('style');
+        still.textContent = '*, *::before, *::after { transition: none !important; }';
+        root.append(still);
         root.dataset.theme = theme;
         labels();
         dispatchEvent(new Event('themechange'));
+        root.offsetWidth; // the new colors are in place
+        requestAnimationFrame(() => still.remove());
     }
 
     apply(wanted());

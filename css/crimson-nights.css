@@ -423,75 +423,117 @@ button.material-symbols-outlined {
     }
 }
 
-/* -- 2.7 Fingers: bigger buttons, and two rows on a phone -- */
+/* -- 2.7 The bar -- */
+
+#controls-panel {
+    display: block;
+    box-sizing: border-box;
+}
+
+.controls-row, .controls-cell, .controls-cell nobr, .play-controls > span {
+    display: flex;
+    align-items: center;
+}
+
+.controls-row, .controls-cell {
+    gap: 10px 18px;
+}
+
+.controls-cell nobr, .view-buttons {
+    gap: 6px;
+    margin: 0 !important;
+}
+
+.controls-cell .view-buttons, .play-controls > span {
+    gap: 14px;
+}
+
+.view-buttons button {
+    margin: 0;
+}
+
+/* The line is right below the number, however tall the box is for a finger */
+#controls-panel .input-box {
+    margin: 0;
+    padding: 0;
+    height: 30px;
+    border: 0;
+    background: linear-gradient(var(--hidden), var(--hidden)) center calc(50% + 11px) / 100% 2px no-repeat;
+}
+
+#controls-panel .input-box:is(:hover, :focus) {
+    background-image: linear-gradient(#d43417, #d43417);
+}
+
+/* -- 2.8 Fingers: the buttons look the same and take more room, two rows on a phone -- */
 
 @media (pointer: coarse), (max-width: 600px) {
-    #controls-panel {
-        box-sizing: border-box;
-        padding: 6px 8px;
-    }
-
-    .controls-row {
-        display: flex;
-        justify-content: space-between;
-    }
-
-    .controls-cell {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 10px;
-    }
-
-    .controls-cell:last-child {
-        align-items: flex-start;
-    }
-
-    .controls-cell nobr {
-        display: flex;
-        align-items: center;
-        margin: 0 !important;
-    }
-
     #controls-panel button {
-        display: grid;
-        place-items: center;
-        min-width: 40px;
-        height: 40px;
-        margin: 0;
+        position: relative;
     }
 
-    #controls-panel button[hidden] {
-        display: none;
+    #controls-panel button::after {
+        content: "";
+        position: absolute;
+        inset: -8px -7px;
     }
 
     #controls-panel .input-box {
         height: 36px;
-        margin: 0;
-        padding: 0;
-        font-size: 14px;
-    }
-
-    .bubble-container, .play-controls {
-        padding: 0;
-    }
-
-    .play-controls > span {
-        display: flex;
     }
 }
 
 @media (max-width: 600px) {
     #controls-panel {
         width: 100%;
+        padding: 12px 14px;
+    }
+
+    .controls-row {
+        justify-content: space-between;
+        align-items: flex-start;
     }
 
     .controls-cell {
-        column-gap: 8px;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+    }
+
+    .controls-cell:last-child {
+        height: 36px;
+    }
+
+    #controls-panel .material-symbols-outlined {
+        font-size: 20px;
+    }
+
+    #controls-panel .input-box {
+        width: 30px;
+        font-size: 12px;
+        background-position: center calc(50% + 10px);
+    }
+
+    .view-buttons svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .bubble-container {
+        padding: 0 4px;
     }
 
     .new-line {
         display: block;
         flex-basis: 100%;
+    }
+}
+
+@media (max-width: 360px) {
+    .controls-cell {
+        column-gap: 9px;
+    }
+
+    .controls-cell nobr {
+        gap: 3px;
     }
 }
