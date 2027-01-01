@@ -1,9 +1,15 @@
 /**
  * Plot of electromagnetic wave.
  * @param {Number} id Id of the signal plot.
+ * @param {*} options Options for the simulation.
  * @returns Public APIs.
  */
-let wavePlot = function (id) {
+let wavePlot = function (id, options = {
+    speedOfLight: 600,
+    cellSize: 30,
+    fieldMagnitude: 1,
+    plotContainer: document.getElementById("plot-container")
+}) {
 
     /**
      * Public methods.
@@ -27,7 +33,44 @@ let wavePlot = function (id) {
     /**
      * Size of a field cell.
      */
-    let cellSize = 30;
+    let cellSize = options.cellSize;
+
+    /*_______________________________________
+    |   General variables
+    */
+
+    /**
+     * True if the simulation is running, false otherwise.
+     */
+    let running = true;
+
+    /**
+     * True if left mouse button is down, false otherwise.
+     */
+    let mouseDown = false;
+
+    /*_______________________________________
+    |   HTML elements
+    */
+
+    /**
+     * Parent div.
+     */
+    let plotContainer = options.plotContainer;
+
+    /*_______________________________________
+    |   Simulation variables
+    */
+
+    /**
+     * Speed of light.
+     */
+    let c = options.speedOfLight;
+
+    /**
+     * Ture if it is a truly relativistic simulation, false otherwise.
+     */
+    let relativistic = true;
 
     /**
      * Horizontal size of the cells grid.
@@ -50,11 +93,6 @@ let wavePlot = function (id) {
     let charge = { x: 0, y: 0 };
 
     /**
-     * Previous positions of the charged particle.
-     */
-    let positions = [];
-
-    /**
      * Velocity of the charged particle.
      */
     let velocity = { x: 0, y: 0 };
@@ -70,9 +108,9 @@ let wavePlot = function (id) {
     let acceleration = { x: 0, y: 0 };
 
     /**
-     * Previous accelerations of the charged particle.
+     * Previous acceleration and position data of the charged particle.
      */
-    let accelerations = [];
+    let accelerationEvents = [];
 
     /**
      * Max number of stored accelerations and positions of the charged particle.
@@ -84,116 +122,116 @@ let wavePlot = function (id) {
      */
     let avgTime = 10;
 
+    /**
+     * Field intensity multiplier.
+     */
+    let fieldMagnitude = options.fieldMagnitude;
+
     /*_______________________________________
-    |   General variables
+    |   Plot update
     */
 
     /**
-     * True if running, false otherwise.
-     */
-    let running = false;
-
-    /**
-     * True if left mouse button is down, false otherwise.
-     */
-    let mouseDown = false;
-
-    /**
-     * Speed of light.
-     */
-    const c = 600;
-
-    /**
-     * Ture if it is a truly relativistic simulation, false otherwise.
-     */
-    let isTrulyRelativistic = true;
-
-    /**
      * Updates the plot.
-     * @param {*} inputSignal Signal function f(x), 
-     * @param {*} options 
+     * @param {*} options Options for the simulation.
      */
-    publicAPIs.update = function (inputSignal, options) {
-        // Resizes canvas
+    publicAPIs.update = function (options = { speedOfLight: c, cellSize: cellSize, fieldMagnitude: fieldMagnitude }) {
+        // Updates the simulation parameters
+        c = options.speedOfLight;
+        cellSize = parseInt(options.cellSize);
+        fieldMagnitude = parseFloat(options.fieldMagnitude);
+
+        // Resizes the canvas
         publicAPIs.resizeCanvas();
 
-        // Updates here
+        // Pauses the simulation
+        publicAPIs.pauseAnimation();
+
+        // Updates the charge initial position
         charge.x = Math.round(width / 2);
         charge.y = Math.round(height / 2);
 
+        // Sets the maximum number of stored events
         eventsSize = Math.ceil(Math.sqrt(width ** 2 + height ** 2) / c * 60) + 10;
 
-        positions = Array(eventsSize).fill({ x: charge.x, y: charge.y });
-        velocities = Array(avgTime).fill({ x: 0, y: 0 });
-        accelerations = Array(eventsSize).fill({ x: 0, y: 0 });
+        maxCellTimeTravel = 60// Math.ceil(10 * 1.4142 * cellSize * 60 / c);
 
-        // Draws the plot
-        publicAPIs.toggleAnimation();
-        publicAPIs.drawPlot();
-    }
+        // Calculates the cell center coordinates
+        resetCells();
 
-    // On mouse down
-    window.onmousedown = (e) => {
-        if (e.button == 0) {
-            mouseDown = true;
-        }
-    }
+        // Clear the velocities and events array (I avoided using fill)
+        velocities.length = 0;
+        velocities = [...Array(avgTime)].map(() => { return { x: 0, y: 0 }; });
+        acceleration.length = 0;
+        accelerationEvents = [...Array(eventsSize)].map(() => {
+            return {
+                x: charge.x,
+                y: charge.y,
+                magnitude: 0,
+                angle: 0
+            };
+        });
 
-    // On mouse up
-    window.onmouseup = (e) => {
-        if (e.button == 0) {
-            mouseDown = false;
-        }
-    }
-
-    // On mouse move
-    window.onmousemove = (e) => {
-        mouse.x = e.pageX * dpi;
-        mouse.y = e.pageY * dpi;
-    }
-
-    // On touch start
-    window.ontouchstart = (e) => {
-        mouseDown = true;
-        storeTouchPosition(e);
-    }
-
-    // On touch end
-    window.ontouchend = () => {
-        mouseDown = false;
-    }
-
-    // On touch move
-    window.ontouchmove = (e) => {
-        storeTouchPosition(e);
+        // Restarts the simulation
+        publicAPIs.playAnimation();
     }
 
     /**
-     * Stores the touch events.
-     * @param {*} e Event
+     * Resets cells positions and data, calculates cell centers
      */
-    const storeTouchPosition = (e) => {
-        e.preventDefault();
-        let touches = e.changedTouches;
-
-        mouse.x = touches[0].pageX * dpi;
-        mouse.y = touches[0].pageY * dpi;
-    }
-
-    // On key up
-    window.onkeyup = (e) => {
-        if (e.code === "Enter") {
-            // Switches between truly relativistic and not
-            isTrulyRelativistic = !isTrulyRelativistic;
+    function resetCells() {
+        cellData = [];
+        for (let i = 0; i < gridSize.x; i++) {
+            cellData[i] = [];
+            for (let j = 0; j < gridSize.y; j++) {
+                cellData[i][j] = {
+                    x: i * cellSize + .5 * cellSize,
+                    y: j * cellSize + .5 * cellSize,
+                    intensity: Array(avgTime).fill(0),
+                    previousEventIndex: null
+                }
+            }
         }
     }
 
     /*_______________________________________
-    |   Canvas
+    |   Canvas and listeners
     */
 
     const plot = new plotStructure(id, { alpha: false });
     const ctx = plot.getCtx();
+
+    // Canvas listeners
+
+    // On mouse down, or finger on the screen
+    plotContainer.onpointerdown = (e) => {
+        if (e.button == 0) {
+            mouseDown = true;
+            storePosition(e);
+            plotContainer.setPointerCapture(e.pointerId);
+        }
+    }
+
+    // On mouse or finger up
+    plotContainer.onpointerup = plotContainer.onpointercancel = () => {
+        mouseDown = false;
+    }
+
+    // On mouse or finger move
+    plotContainer.onpointermove = (e) => {
+        storePosition(e);
+    }
+
+    /**
+     * Stores the position of the mouse, or of the finger.
+     * @param {*} e Event
+     */
+    const storePosition = (e) => {
+        if (!e.isPrimary) return;
+
+        mouse.x = e.clientX * dpi;
+        mouse.y = e.clientY * dpi;
+    }
 
     /**
      * Resizes the canvas to fill the HTML canvas element.
@@ -209,29 +247,50 @@ let wavePlot = function (id) {
         gridSize.x = Math.ceil(width / cellSize);
         gridSize.y = Math.ceil(height / cellSize);
 
-        // Calculates the cell center coordinates
-        cellData = [];
-        for (let i = 0; i < gridSize.x; i++) {
-            cellData[i] = [];
-            for (let j = 0; j < gridSize.y; j++) {
-                cellData[i][j] = {
-                    x: i * cellSize + .5 * cellSize,
-                    y: j * cellSize + .5 * cellSize,
-                    intensity: Array(avgTime).fill(0)
-                }
-            }
+        charge.x = Math.round(width / 2);
+        charge.y = Math.round(height / 2);
+    }
+
+    /**
+     * Toggles between the relativistic model and the non relativistic one.
+     */
+    publicAPIs.toggleRelativistic = () => {
+        if (relativistic) {
+            relativistic = false;
+            // Resets the cell data
+            resetCells();
+        } else {
+            relativistic = true;
+            // Resets the cell data
+            resetCells();
         }
     }
 
     /**
-     * Toggles the animation on and off.
+     * Toggles the simulation on and off.
      */
     publicAPIs.toggleAnimation = () => {
         running = !running;
         if (running) {
             // Starts the animation
-            requestAnimationFrame(animate);
+            animate();
         }
+    }
+
+    /**
+     * Pauses the simulation.
+     */
+    publicAPIs.pauseAnimation = () => {
+        running = false;
+    }
+
+    /**
+     * Starts the simulation.
+     */
+    publicAPIs.playAnimation = () => {
+        running = true;
+        // Starts the animation
+        animate();
     }
 
     /**
@@ -246,12 +305,53 @@ let wavePlot = function (id) {
         // Updates the physics simulation
         updatePhysics();
 
-        // Draws what has to be drawn
-        publicAPIs.drawPlot();
-
+        try {
+            // Draws what has to be drawn
+            publicAPIs.drawPlot();
+        } catch (error) {
+            enableRefresh();
+            console.log(error);
+            publicAPIs.pauseAnimation();
+        }
         // Keeps executing this function
         requestAnimationFrame(animate);
     }
+
+    /**
+     * If the simulation isn't running, it renders the next frame.
+     */
+    publicAPIs.nextFrame = () => {
+        if (!running) {
+            // Updates the physics simulation
+            updatePhysics();
+
+            try {
+                // Draws what has to be drawn
+                publicAPIs.drawPlot();
+            } catch (error) {
+                enableRefresh();
+                console.log(error);
+                publicAPIs.pauseAnimation();
+            }
+        }
+    }
+
+    /**
+     * Enables the page refresh and displays the refresh button.
+     */
+    function enableRefresh() {
+        const refreshContainer = document.getElementById("refresh-page-container");
+        refreshContainer.style.visibility = "visible";
+        refreshContainer.style.opacity = 1;
+
+        refreshContainer.onclick = () => {
+            window.location.reload();
+        }
+    }
+
+    /*_______________________________________
+    |   Simulation
+    */
 
     /**
      * Updates the physics simulation.
@@ -278,19 +378,19 @@ let wavePlot = function (id) {
         acceleration.x = (velocities[0].x - velocities[avgTime - 1].x) / (avgTime - 1);
         acceleration.y = (velocities[0].y - velocities[avgTime - 1].y) / (avgTime - 1);
 
-        // Stores current acceleration
-        accelerations.unshift({ x: acceleration.x, y: acceleration.y });
-        // Limits the size of the stored accelerations array
-        if (accelerations.length > eventsSize) accelerations.pop();
-
         // Changes particle position
         charge.x += .05 * velocity.x;
         charge.y += .05 * velocity.y;
 
-        // Stores current position
-        positions.unshift({ x: charge.x, y: charge.y });
-        // Limits the size of the stored positions array
-        if (positions.length > eventsSize) positions.pop();
+        // Stores current acceleration
+        accelerationEvents.unshift({
+            x: charge.x,
+            y: charge.y,
+            magnitude: Math.sqrt(acceleration.x * acceleration.x + acceleration.y * acceleration.y),
+            angle: Math.atan2(acceleration.x, acceleration.y)
+        });
+        // Limits the size of the stored accelerations array
+        if (accelerationEvents.length > eventsSize) accelerationEvents.pop();
     }
 
     /**
@@ -307,92 +407,141 @@ let wavePlot = function (id) {
         }
     }
 
+    /*_______________________________________
+    |   Rendering
+    */
+
+    /**
+     * Intensity of the field in a given cell.
+     */
+    let fieldIntensity;
+
+    /**
+     * Distance vector of a given cell to the charge (may be a retarded distance).
+     */
+    let distanceToCharge;
+
+    /**
+     * Distance of a given cell to the charge (may be a retarded distance).
+     */
+    let distanceToChargeAbs;
+
+    /**
+     * Acceleration of the charge (may be a retarded acceleration).
+     */
+    let chargeAcceleration;
+
+    /**
+     * Current field cell.
+     */
+    let fieldCell;
+
+    /**
+     * True if the theme is light, false otherwise.
+     */
+    let isLight = false;
+
+    /**
+     * Draws the field.
+     */
+    function drawField() {
+        // Computes the sine of the angle between the charged and the retarded acceleration
+        const distanceAngle = Math.atan2(distanceToCharge.x, distanceToCharge.y);
+        const angleSine = Math.sin(distanceAngle - chargeAcceleration.angle);
+
+        // Computes the field intensity, approximated by sin(angle) * acceleration / distance
+        fieldIntensity = fieldMagnitude * Math.abs(angleSine) * chargeAcceleration.magnitude / distanceToChargeAbs;
+
+        // Stores the intensity of the current field cell
+        fieldCell.intensity.unshift(fieldIntensity);
+        fieldCell.intensity.pop();
+
+        // Computes the intensityChange = 1 - (intensityChange > 1 ? 1 : intensityChange);
+        const intensityChange = Math.abs(fieldIntensity - fieldCell.intensity[avgTime - 1]) / Math.max(...fieldCell.intensity);
+
+        // Sets the color coefficient for the cell field dot
+        const colorFactor = fieldIntensity > 1 ? 1 : fieldIntensity;
+
+        // Sets the cell field dot radius
+        let radius = 0 + 40 * fieldIntensity;
+        radius = radius > 20 ? cellSize : (radius > 5 ? Math.round(radius) : radius);
+
+        ctx.beginPath();
+        // Sets the field cell dot color
+        ctx.fillStyle = 'hsl('
+            + Math.round(-20 + (1 - intensityChange) * 300) + ','
+            + Math.round(20 + 80 * colorFactor) + '%,'
+            + Math.round(isLight ? 70 - 40 * colorFactor : 30 + 60 * colorFactor) + '%)';
+
+        // Draws the field cell dot
+        ctx.arc(fieldCell.x, fieldCell.y, radius, 0, 360);
+        ctx.fill();
+    }
+
     /**
      * Draws the plot.
      */
     publicAPIs.drawPlot = () => {
-
         // Clears the canvas
         publicAPIs.clearPlot();
 
-        // Sets the color of the electric field
-        // ctx.fillStyle = "rgb(150, 150, 150)";
+        // On white, the stronger the field the darker the dots
+        isLight = document.documentElement.dataset.theme === "light";
+        const ink = isLight ? "#000000" : "#ffffff";
 
-        // Loops every field cell
-        for (let i = 0; i < gridSize.x; i++) {
-            for (let j = 0; j < gridSize.y; j++) {
-                // Gets the cell center coordinates
-                const fieldCell = cellData[i][j];
+        // Checks if the simulation has to be relativistic or not relativistic
+        if (relativistic) {
+            // Loops every field cell
+            for (let i = 0; i < gridSize.x; i++) {
+                for (let j = 0; j < gridSize.y; j++) {
+                    // Gets the cell center coordinates
+                    fieldCell = cellData[i][j];
 
-                let fieldIntensity = 0;
-                let distanceToCharge;
-                let distanceToChargeAbs;
-                let retardedAcceleration;
+                    fieldIntensity = 0;
+                    // No acceleration, if it happened too long ago
+                    chargeAcceleration = { magnitude: 0, angle: 0 };
 
-                if (isTrulyRelativistic) {
                     // If the simulation is truly relativistic, looks event at distance c * t', where t' is the event time
                     for (let k = 0; k < eventsSize; k++) {
                         // Computes the distance to charge position at time t'
-                        distanceToCharge = { x: fieldCell.x - positions[k].x, y: fieldCell.y - positions[k].y };
-                        distanceToChargeAbs = Math.sqrt(distanceToCharge.x ** 2 + distanceToCharge.y ** 2);
+                        distanceToCharge = { x: fieldCell.x - accelerationEvents[k].x, y: fieldCell.y - accelerationEvents[k].y };
+                        distanceToChargeAbs = Math.sqrt(distanceToCharge.x * distanceToCharge.x + distanceToCharge.y * distanceToCharge.y);
                         // Computes difference between the distance to the charge and c * t'
                         const distanceDelta = Math.abs(distanceToChargeAbs - c * k / 60);
 
                         if (distanceDelta < cellSize) {
                             // Stores the retarded acceleration if the difference is lower the the cell size
-                            retardedAcceleration = accelerations[k];
-                            k = eventsSize;
+                            chargeAcceleration = accelerationEvents[k];
+                            cellData[i][j].previousEventIndex = k;
+                            break;
                         }
+
                     }
-                } else {
+
+                    // Draws the field
+                    drawField();
+                }
+            }
+        } else {
+            for (let i = 0; i < gridSize.x; i++) {
+                for (let j = 0; j < gridSize.y; j++) {
+                    // Gets the cell center coordinates
+                    fieldCell = cellData[i][j];
+
                     // Computes the distance
                     distanceToCharge = { x: fieldCell.x - charge.x, y: fieldCell.y - charge.y };
-                    distanceToChargeAbs = Math.sqrt(distanceToCharge.x ** 2 + distanceToCharge.y ** 2);
-                    // Computes the retarded acceleration, assuming the particle isn't moving much
-                    retardedAcceleration = accelerations[Math.round(60 * distanceToChargeAbs / c)];
+                    distanceToChargeAbs = Math.sqrt(distanceToCharge.x * distanceToCharge.x + distanceToCharge.y * distanceToCharge.y);
+                    // Computes the acceleration
+                    chargeAcceleration = accelerationEvents[0];
+
+                    // Draws the field
+                    drawField();
                 }
-
-                // Computes the sine of the angle between the charged and the retarded acceleration
-                const distanceAngle = Math.atan2(distanceToCharge.x, distanceToCharge.y);
-                const accelerationAngle = Math.atan2(retardedAcceleration.x, retardedAcceleration.y);
-                const angleFactor = Math.sin(distanceAngle - accelerationAngle);
-
-                // Computes the field intensity, approximated by sin(angle) * acceleration / distance
-                fieldIntensity = Math.abs(angleFactor)
-                    * Math.sqrt(retardedAcceleration.x ** 2 + retardedAcceleration.y ** 2) / distanceToChargeAbs;
-
-                // Stores the intensity of the current field cell
-                fieldCell.intensity.unshift(fieldIntensity);
-                if (fieldCell.intensity.length > avgTime - 1) fieldCell.intensity.pop();
-
-                // Computes the 
-                const intensityChange = Math.abs(fieldIntensity - fieldCell.intensity[avgTime - 1]) / Math.max(...fieldCell.intensity);
-                // intensityChange = 1 - (intensityChange > 1 ? 1 : intensityChange);
-
-                // Sets the color coefficient for the cell field dot
-                const colorFactor = constrain(fieldIntensity, 0, 1);
-
-                // Sets the cell field dot radius
-                let radius = 0 + 40 * fieldIntensity;
-                radius = radius > 20 ? cellSize : (radius > 3 ? Math.round(radius) : radius);
-
-                ctx.beginPath();
-                // Sets the field cell dot color
-                ctx.fillStyle = 'hsl('
-                    + (-10 + (1 - intensityChange) * 300) + ','
-                    + (20 + 80 * colorFactor) + '%,'
-                    + (30 + 60 * colorFactor) + '%)';
-
-                // Draws the field cell dot
-                ctx.arc(fieldCell.x, fieldCell.y, radius, 0, 360);
-                ctx.fill();
-                ctx.closePath();
             }
         }
 
-        // Draws the velocity vector
         ctx.beginPath();
-        ctx.strokeStyle = "rgb(255, 255, 255)";
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 2;
         ctx.moveTo(charge.x, charge.y);
         ctx.lineTo(charge.x + velocity.x, charge.y + velocity.y);
@@ -408,23 +557,44 @@ let wavePlot = function (id) {
 
         // Draws the charged particle
         ctx.beginPath();
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = ink;
         ctx.arc(charge.x, charge.y, 10, 0, 360);
         ctx.fill();
-        ctx.closePath();
     }
 
     /**
      * Clears the plot.
      */
     publicAPIs.clearPlot = () => {
-        ctx.fillStyle = "#000000";
+        ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#ffffff" : "#000000";
 
         ctx.beginPath();
         ctx.rect(0, 0, width, height);
         ctx.fill();
-        ctx.closePath();
     }
+
+    /*_______________________________________
+    |   Getters and setters
+    */
+
+    /**
+     * Gets the simulations status.
+     * @returns Ture if the simulation is running, false otherwise.
+     */
+    publicAPIs.isRunning = () => {
+        return running;
+    }
+
+    /**
+     * Gets the simulation model.
+     * @returns True if the model used for the simulation is relativistic, false otherwise.
+     */
+    publicAPIs.isRelativistic = () => {
+        return relativistic;
+    }
+
+    // Runs the animation
+    publicAPIs.update(options);
 
     // Returns public methods
     return publicAPIs;

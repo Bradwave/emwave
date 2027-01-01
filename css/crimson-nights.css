@@ -1,0 +1,412 @@
+/* Styling for the Gabor Transform */
+
+/* ==================================
+    Table of content
+    ----------------
+    1. Global
+        - Fonts
+        - Touch behaviour
+        - Variables
+        - Selection
+        - Scrollbar
+    2. Components
+        2.1 Body
+        2.2 Canvas
+        2.3 Loaders
+        2.4 Input box
+        2.5 Buttons
+        
+===================================== */
+
+/* ============================
+    1. Global
+    =============================== */
+
+/* -- Fonts -- */
+
+/* Robot Mono and STIX Two Text from Google Font */
+
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Mono&display=swap');
+/**/
+
+/* -- Touch behaviour (and disable highlight rectangle on mobile) -- */
+
+* {
+    touch-action: none;
+    -webkit-tap-highlight-color: #ffffff00;
+}
+
+/* -- Variables -- */
+
+:root {
+    --background: #000000;
+    --hidden: #333333;
+    --accent: #B01A00;
+    --primary: #f7f7f7;
+    --secondary: #686868;
+    --label: #b5b5b5;
+    --bubble: #ffffff50;
+    --loader: #ffffff90;
+    --loader-back: #ffffff15;
+    color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+    --background: #ffffff;
+    --hidden: #cccccc;
+    --primary: #111111;
+    --secondary: #6a6a6a;
+    --label: #555555;
+    --bubble: #00000018;
+    --loader: #00000090;
+    --loader-back: #00000015;
+    color-scheme: light;
+}
+
+/* -- Selection -- */
+
+::-moz-selection {
+    color: #eeeeee;
+    background: var(--accent);
+}
+
+::selection {
+    color: #eeeeee;
+    background: var(--accent);
+}
+
+/* -- Scrollbar -- */
+
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #ffffff00;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #00000015;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #00000030;
+}
+
+::-webkit-scrollbar-thumb:active {
+    background: var(--accent);
+}
+
+/* -- Focus -- */
+
+* {
+    -webkit-transition: all .3s ease-out;
+    -moz-transition: all .3s ease-out;
+    -ms-transition: all .3s ease-out;
+    -o-transition: all .3s ease-out;
+    transition: all .3s ease-in-out;
+}
+
+*:focus-visible:not(input.input-box) {
+    outline: none;
+    border-radius: 5px;
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* -- 2.1 Body -- */
+
+body, html, canvas, #page-container, #plot-container {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    overflow: hidden;
+}
+
+body, html {
+    background-color: var(--background);
+    width: 100%;
+    height: 100%;
+}
+
+body {
+    font-family: 'Roboto-Mono', monospace;
+    font-size: 6px;
+    color: var(--secondary);
+    scrollbar-width: thin;
+    transition: all .3s ease-in-out;
+}
+
+#controls-panel {
+    position: absolute;
+    display: table;
+    color: var(--primary);
+    padding-left: 10pt;
+    padding-left: 10pt;
+    padding-top: 10pt;
+    padding-bottom: 10pt;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+.play-controls {
+    display: -ms-inline-grid;
+    display: -moz-inline-grid;
+    display: inline-grid;
+    place-items: center;
+    background-color: var(--bubble);
+    border-radius: 25px;
+    padding-left: 10pt;
+    padding-right: 10pt;
+}
+
+.bubble-container {
+    display: -ms-inline-grid;
+    display: -moz-inline-grid;
+    display: inline-grid;
+    place-items: center;
+    background-color: var(--bubble);
+    border-radius: 25px;
+    padding-left: 5pt;
+    padding-right: 5pt;
+}
+
+#refresh-page-container {
+    opacity: 0;
+    visibility: hidden;
+    padding: 10pt;
+    position: fixed;
+    bottom: 0;
+    color: var(--accent);
+}
+
+#refresh-bubble {
+    background-color: #b01a0050;
+}
+
+#refresh-alert-text {
+    font-size: 10pt;
+    vertical-align: middle;
+    margin-left: 5pt;
+}
+
+/* -- 2.2 Canvases -- */
+
+canvas {
+    -webkit-transition: all .2s ease-out;
+    -moz-transition: all .2s ease-out;
+    -ms-transition: all .2s ease-out;
+    -o-transition: all .2s ease-out;
+    transition: all .2s ease-in-out;
+}
+
+#canvas-wave {
+    cursor: crosshair;
+    position: absolute;
+    width: 100%;
+    height: 100%;
+}
+
+canvas.plot.stacked {
+    position: absolute;
+}
+
+#canvas-light {
+    margin-top: 10pt;
+    width: calc(100% - 10pt);
+    height: 30px;
+}
+
+/* -- 2.3 Loaders -- */
+
+.loader, .loader:after {
+    border-radius: 50%;
+    width: 10em;
+    height: 10em;
+}
+
+.loader {
+    margin: 4px;
+    text-indent: 0em;
+    border-top: 1.75em solid var(--loader-back);
+    border-right: 1.75em solid var(--loader-back);
+    border-bottom: 1.75em solid var(--loader-back);
+    transform: translateZ(0);
+    animation: load 1.1s infinite linear;
+    animation-play-state: paused;
+    visibility: hidden;
+}
+
+@keyframes load {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Plot loader */
+
+.loader.plot {
+    position: absolute;
+    z-index: 8;
+    font-size: 2px;
+    border-left: 1.75em solid var(--loader);
+    opacity: 0;
+}
+
+/* General loader */
+
+.loader.general {
+    top: 6pt;
+    left: 2pt;
+    font-size: 3px;
+    border-left: 1.75em solid var(--loader);
+    opacity: 1;
+    visibility: visible;
+    animation-play-state: running;
+}
+
+/* Loading container */
+
+div.loading-container {
+    position: absolute;
+    width: 100%;
+    top: 46.5%;
+    display: grid;
+    place-items: center;
+}
+
+/* -- 2.4 Input box -- */
+
+div.input-container {
+    display: grid;
+    place-items: center;
+    margin-top: 10px;
+    font-family: 'Roboto-Mono', monospace;
+    font-weight: 600;
+}
+
+input.input-box {
+    min-width: 10px;
+    width: 35px;
+    margin-left: -2px;
+    margin-right: 5px;
+    background-color: #00000000;
+    outline: none;
+    border-width: 0;
+    border-bottom: var(--hidden) solid 2px;
+    color: var(--secondary);
+    text-align: center;
+    font-family: 'Roboto-Mono', monospace;
+    font-weight: 600;
+    caret-color: #8d8d8d;
+    transition: all .3 ease-in-out;
+}
+
+input.input-box:active {
+    border-color: #B01A00;
+}
+
+input.input-box:hover {
+    border-color: #d43417;
+}
+
+/* Hides arrows of input box */
+
+input::-webkit-outer-spin-button, input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type=number] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+/* -- 2.5 Buttons -- */
+
+.material-symbols-outlined, .material-symbols-outlined.button {
+    position: relative;
+    vertical-align: middle;
+    user-select: none;
+}
+
+.material-symbols-outlined.label {
+    color: var(--label);
+}
+
+.material-symbols-outlined.button:hover {
+    color: #d43417;
+}
+
+button.material-symbols-outlined {
+    background: none;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.material-symbols-outlined.button {
+    color: var(--label);
+    cursor: pointer;
+    transition: all .1 ease-in-out !important;
+}
+
+#relativistic-toggle[aria-pressed="true"] {
+    color: var(--primary);
+}
+
+#relativistic-toggle[aria-pressed="false"] {
+    color: var(--secondary);
+}
+
+#toggle-controls-panel {
+    padding-left: 5pt;
+    padding-right: 5pt;
+}
+
+#play-pause:hover {
+    color: var(--primary);
+}
+
+#next-frame:hover {
+    color: var(--primary);
+}
+
+#refresh-page {
+    color: var(--accent);
+}
+
+#refresh-page:hover {
+    color: #e33e20;
+}
+
+/* -- 2.6 Theme and full screen -- */
+
+.view-buttons button {
+    margin: 0 0 0 6pt;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--label);
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.view-buttons svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.5;
+}
+
+@media (hover: hover) {
+    .view-buttons button:hover {
+        color: #d43417;
+    }
+}
