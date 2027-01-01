@@ -28,51 +28,93 @@ const plotsManager = new function () {
     const loaders = [...document.getElementsByName("plot-loader")];
 
     /**
+     * Button to toggle the controls panel.
+     */
+    const toggleControlsPanelButton = document.getElementById("toggle-controls-panel");
+
+    /**
+     * Controls panel.
+     */
+    const controlsPanel = document.getElementById("controls-panel");
+
+    /**
+     * Button to play and pause the simulation.
+     */
+    const playPauseButton = document.getElementById("play-pause");
+
+    /**
+     * Button to play the next frame of the simulation.
+     */
+    const nextFrameButton = document.getElementById("next-frame");
+
+    /**
+     * Relativistic toggle button.
+     */
+    const relativisticToggle = document.getElementById("relativistic-toggle");
+
+
+    /**
+     * True fi the control panel is visible, false otherwise.
+     */
+    let controlsPanelVisible = true;
+
+    /**
+     * Speed of light.
+     */
+    let speedOfLight = 600;
+
+    /**
+     * Size of the field cell.
+     */
+    let cellSize = 30;
+
+    /**
+     * Filed intensity multiplier.
+     */
+    let fieldMagnitude = 1;
+
+    /**
      * Plots.
      */
     let plots = new Map();
 
     // Creates the plots.
     publicAPIs.createPlots = function () {
-        // Field plot
+        // Creates the electromagnetic wave plot
         plots.set(
             'wave',
-            new wavePlot("wave")
+            new wavePlot("wave", {
+                speedOfLight: speedOfLight,
+                cellSize: cellSize,
+                fieldMagnitude: fieldMagnitude,
+                plotContainer: document.getElementById("plot-container")
+            })
         );
-        plots.get('wave').update();
     }
 
     /**
      * Updates the plots.
      */
     publicAPIs.update = function () {
-        // Updates here
+        updateInputBoxes();
+
+        // Updates the electromagnetic wave plot
+        plots.get('wave').update({
+            speedOfLight: speedOfLight,
+            cellSize: cellSize,
+            fieldMagnitude: fieldMagnitude
+        });
     }
 
     // On window resize
     window.onresize = () => {
-        plots.forEach(plot => {
-            // Clear the canvas
-            plot.clearPlot();
-        });
-
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(() => {
-            setLoadingStyle(false);
-
-            plots.forEach(plot => {
-                // Resize the after waiting (for better performances)
-                plot.resizeCanvas();
-                // Draws the plot
-                plot.drawPlot();
-            });
-        }, waitTime);
+        changePlots();
     }
 
     // Sets the loading mode
-    function setLoadingStyle(isLoading, opacity = 0) {
+    function setLoadingStyle(isLoading) {
         if (isLoading) {
-            canvases.forEach((canvas, i) => {
+            canvases.forEach((canvas) => {
                 // Hides the canvases
                 canvas.style.opacity = 0;
                 canvas.style.visibility = "hidden";
@@ -103,22 +145,12 @@ const plotsManager = new function () {
     /*_______________________________________
     |   Inputs for the plots
     */
-    
-    // On key down
-    document.addEventListener('keydown', (e) => {
-        switch (e.code) {
-            case "KeyP":
-                // Turns play button into pause and viceversa
-                // playPause.innerHTML = isPlaying ? "play_arrow" : "pause";
-                plots.get('wave').toggleAnimation();
-        }
-    });
 
     /**
      * Ids of input boxes for the plots.
      */
     let inputIds = [
-        
+        'speed-of-light', 'cell-size', 'field-magnitude'
     ];
 
     /**
@@ -134,21 +166,119 @@ const plotsManager = new function () {
     // Sets listeners for input boxes
     plotInputs.forEach((input) => {
         input.onkeyup = (e) => {
-            if (e.code === "Enter" && !autoRefresh && !e.ctrlKey) {
-                // Update here
+            if (e.code === "Enter" && !e.ctrlKey) {
+                changePlots();
             }
         }
 
         input.onchange = () => {
-            if (autoRefresh) ; // Update here
+            changePlots();
         }
     });
+
+    // Updates the parameters when ctrl+Enter is pressed
+    document.onkeyup = (e) => {
+        if (e.ctrlKey && e.code === "Enter") {
+            changePlots();
+        }
+    }
 
     /**
      * Updates the input boxes and the respective variables.
      */
     function updateInputBoxes() {
-        
+        speedOfLight = constrain(getInputNumber(plotInputs, 'speed-of-light'), 50, Infinity);
+        cellSize = constrain(getInputNumber(plotInputs, 'cell-size'), 5, 1000);
+        fieldMagnitude = constrain(getInputNumber(plotInputs, 'field-magnitude'), 0, 100);
+    }
+
+    /**
+     * Update plot when input boxes change.
+     */
+    function changePlots() {
+        plots.forEach(plot => {
+            // Pauses the animation
+            plot.pauseAnimation();
+            // Clears the canvas
+            plot.clearPlot();
+        });
+
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            setLoadingStyle(false);
+
+            publicAPIs.update();
+        }, waitTime);
+    }
+
+    /*_______________________________________
+    |   Buttons and key listeners
+    */
+
+    // On key down
+    document.addEventListener('keydown', (e) => {
+        switch (e.code) {
+            case "KeyP":
+                // Turns play button into pause and viceversa
+                plots.forEach(plot => {
+                    plot.toggleAnimation();
+                })
+                playPauseButton.innerHTML = plots.get('wave').isRunning() ? "pause" : "play_arrow";
+                break;
+            case "KeyN":
+                // Plays the next frame
+                plots.forEach(plot => {
+                    plot.nextFrame();
+                })
+                break;
+            case "KeyR":
+                toggleRelativistic();
+                break;
+        }
+    });
+
+    // Displays and hide the controls panel
+    toggleControlsPanelButton.onclick = () => {
+        if (controlsPanelVisible) {
+            controlsPanelVisible = false;
+            // Translates the controls panel
+            controlsPanel.style.transform =
+                "translate(" + (-controlsPanel.offsetWidth + toggleControlsPanelButton.offsetWidth) + "px, 0px)";
+            // Rotates the collapse symbol
+            toggleControlsPanelButton.style.transform = "rotate(180deg)";
+        } else {
+            controlsPanelVisible = true;
+            // Translates the controls panel
+            controlsPanel.style.transform = "translate(0px, 0px)";
+            // Rotates the collapse symbol
+            toggleControlsPanelButton.style.transform = "rotate(0)";
+        }
+    }
+
+    // Listener for bottle to toggle between the relativistic model and the non relativistic one
+    relativisticToggle.onclick = () => {
+        toggleRelativistic();
+    }
+
+    /**
+     * Toggles between the relativistic model for the simulation and the non relativistic one
+     */
+    function toggleRelativistic() {
+        plots.get('wave').toggleRelativistic();
+        relativisticToggle.style.color = plots.get('wave').isRelativistic() ? "#f7f7f7" : "#686868";
+    }
+
+    // Plays and pauses the simulation
+    playPauseButton.onclick = () => {
+        plots.forEach(plot => {
+            plot.toggleAnimation();
+        })
+        playPauseButton.innerHTML = plots.get('wave').isRunning() ? "pause" : "play_arrow";
+    }
+
+    // Advances the simulation to the next frame
+    nextFrameButton.onclick = () => {
+        plots.get('wave').nextFrame();
     }
 
     /**
