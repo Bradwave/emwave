@@ -151,6 +151,18 @@ body {
     user-select: none;
 }
 
+.controls-row {
+    display: table-row;
+}
+
+.controls-cell {
+    display: table-cell;
+}
+
+.new-line {
+    display: none;
+}
+
 .play-controls {
     display: -ms-inline-grid;
     display: -moz-inline-grid;
@@ -408,5 +420,78 @@ button.material-symbols-outlined {
 @media (hover: hover) {
     .view-buttons button:hover {
         color: #d43417;
+    }
+}
+
+/* -- 2.7 Fingers: bigger buttons, and two rows on a phone -- */
+
+@media (pointer: coarse), (max-width: 600px) {
+    #controls-panel {
+        box-sizing: border-box;
+        padding: 6px 8px;
+    }
+
+    .controls-row {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .controls-cell {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+    }
+
+    .controls-cell:last-child {
+        align-items: flex-start;
+    }
+
+    .controls-cell nobr {
+        display: flex;
+        align-items: center;
+        margin: 0 !important;
+    }
+
+    #controls-panel button {
+        display: grid;
+        place-items: center;
+        min-width: 40px;
+        height: 40px;
+        margin: 0;
+    }
+
+    #controls-panel button[hidden] {
+        display: none;
+    }
+
+    #controls-panel .input-box {
+        height: 36px;
+        margin: 0;
+        padding: 0;
+        font-size: 14px;
+    }
+
+    .bubble-container, .play-controls {
+        padding: 0;
+    }
+
+    .play-controls > span {
+        display: flex;
+    }
+}
+
+@media (max-width: 600px) {
+    #controls-panel {
+        width: 100%;
+    }
+
+    .controls-cell {
+        column-gap: 8px;
+    }
+
+    .new-line {
+        display: block;
+        flex-basis: 100%;
     }
 }
