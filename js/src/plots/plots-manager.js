@@ -241,22 +241,23 @@ const plotsManager = new function () {
         }
     });
 
+    // Moves the controls panel: when it's hidden only the button is left, all inside the window
+    const placeControlsPanel = () => {
+        const button = toggleControlsPanelButton.getBoundingClientRect();
+        // From the center, which stays the same while the button turns
+        const buttonLeft = (button.left + button.right - toggleControlsPanelButton.offsetWidth) / 2
+            - controlsPanel.getBoundingClientRect().left;
+
+        controlsPanel.style.transform = "translate(" + (controlsPanelVisible ? 0 : 8 - buttonLeft) + "px, 0px)";
+        // Rotates the collapse symbol
+        toggleControlsPanelButton.style.transform = controlsPanelVisible ? "rotate(0)" : "rotate(180deg)";
+    }
+    addEventListener("resize", placeControlsPanel);
+
     // Displays and hide the controls panel
     toggleControlsPanelButton.onclick = () => {
-        if (controlsPanelVisible) {
-            controlsPanelVisible = false;
-            // Translates the controls panel
-            controlsPanel.style.transform =
-                "translate(" + (-controlsPanel.offsetWidth + toggleControlsPanelButton.offsetWidth) + "px, 0px)";
-            // Rotates the collapse symbol
-            toggleControlsPanelButton.style.transform = "rotate(180deg)";
-        } else {
-            controlsPanelVisible = true;
-            // Translates the controls panel
-            controlsPanel.style.transform = "translate(0px, 0px)";
-            // Rotates the collapse symbol
-            toggleControlsPanelButton.style.transform = "rotate(0)";
-        }
+        controlsPanelVisible = !controlsPanelVisible;
+        placeControlsPanel();
         toggleControlsPanelButton.title = controlsPanelVisible ? "Hide the controls" : "Show the controls";
         toggleControlsPanelButton.setAttribute("aria-label", toggleControlsPanelButton.title);
         toggleControlsPanelButton.setAttribute("aria-expanded", controlsPanelVisible);
