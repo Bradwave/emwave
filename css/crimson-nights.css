@@ -44,6 +44,23 @@
     --accent: #B01A00;
     --primary: #f7f7f7;
     --secondary: #686868;
+    --label: #b5b5b5;
+    --bubble: #ffffff50;
+    --loader: #ffffff90;
+    --loader-back: #ffffff15;
+    color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+    --background: #ffffff;
+    --hidden: #cccccc;
+    --primary: #111111;
+    --secondary: #6a6a6a;
+    --label: #555555;
+    --bubble: #00000018;
+    --loader: #00000090;
+    --loader-back: #00000015;
+    color-scheme: light;
 }
 
 /* -- Selection -- */
@@ -93,7 +110,7 @@
 *:focus-visible:not(input.input-box) {
     outline: none;
     border-radius: 5px;
-    box-shadow: 0 0 20px #00000030;
+    box-shadow: 0 0 0 2px var(--accent);
 }
 
 /* -- 2.1 Body -- */
@@ -103,8 +120,12 @@ body, html, canvas, #page-container, #plot-container {
     padding: 0;
 }
 
+body {
+    overflow: hidden;
+}
+
 body, html {
-    background-color: #000000;
+    background-color: var(--background);
     width: 100%;
     height: 100%;
 }
@@ -122,7 +143,6 @@ body {
     display: table;
     color: var(--primary);
     padding-left: 10pt;
-    padding-left: 10pt;
     padding-top: 10pt;
     padding-bottom: 10pt;
     -webkit-user-select: none;
@@ -130,12 +150,24 @@ body {
     user-select: none;
 }
 
+.controls-row {
+    display: table-row;
+}
+
+.controls-cell {
+    display: table-cell;
+}
+
+.new-line {
+    display: none;
+}
+
 .play-controls {
     display: -ms-inline-grid;
     display: -moz-inline-grid;
     display: inline-grid;
     place-items: center;
-    background-color: #ffffff50;
+    background-color: var(--bubble);
     border-radius: 25px;
     padding-left: 10pt;
     padding-right: 10pt;
@@ -146,7 +178,7 @@ body {
     display: -moz-inline-grid;
     display: inline-grid;
     place-items: center;
-    background-color: #ffffff50;
+    background-color: var(--bubble);
     border-radius: 25px;
     padding-left: 5pt;
     padding-right: 5pt;
@@ -209,9 +241,9 @@ canvas.plot.stacked {
 .loader {
     margin: 4px;
     text-indent: 0em;
-    border-top: 1.75em solid #ffffff15;
-    border-right: 1.75em solid #ffffff15;
-    border-bottom: 1.75em solid #ffffff15;
+    border-top: 1.75em solid var(--loader-back);
+    border-right: 1.75em solid var(--loader-back);
+    border-bottom: 1.75em solid var(--loader-back);
     transform: translateZ(0);
     animation: load 1.1s infinite linear;
     animation-play-state: paused;
@@ -234,7 +266,7 @@ canvas.plot.stacked {
     position: absolute;
     z-index: 8;
     font-size: 2px;
-    border-left: 1.75em solid #ffffff90;
+    border-left: 1.75em solid var(--loader);
     opacity: 0;
 }
 
@@ -244,7 +276,7 @@ canvas.plot.stacked {
     top: 6pt;
     left: 2pt;
     font-size: 3px;
-    border-left: 1.75em solid #ffffff90;
+    border-left: 1.75em solid var(--loader);
     opacity: 1;
     visibility: visible;
     animation-play-state: running;
@@ -316,17 +348,32 @@ input[type=number] {
 }
 
 .material-symbols-outlined.label {
-    color: #b5b5b5;
+    color: var(--label);
 }
 
 .material-symbols-outlined.button:hover {
     color: #d43417;
 }
 
+button.material-symbols-outlined {
+    background: none;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
 .material-symbols-outlined.button {
-    color: #b5b5b5;
+    color: var(--label);
     cursor: pointer;
     transition: all .1 ease-in-out !important;
+}
+
+#relativistic-toggle[aria-pressed="true"] {
+    color: var(--primary);
+}
+
+#relativistic-toggle[aria-pressed="false"] {
+    color: var(--secondary);
 }
 
 #toggle-controls-panel {
@@ -348,4 +395,144 @@ input[type=number] {
 
 #refresh-page:hover {
     color: #e33e20;
+}
+
+/* -- 2.6 Theme and full screen -- */
+
+.view-buttons button {
+    margin: 0 0 0 6pt;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--label);
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.view-buttons svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.5;
+}
+
+@media (hover: hover) {
+    .view-buttons button:hover {
+        color: #d43417;
+    }
+}
+
+/* -- 2.7 The bar -- */
+
+#controls-panel {
+    display: block;
+    box-sizing: border-box;
+}
+
+.controls-row, .controls-cell, .controls-cell nobr, .play-controls > span {
+    display: flex;
+    align-items: center;
+}
+
+.controls-row, .controls-cell {
+    gap: 10px 18px;
+}
+
+.controls-cell nobr, .view-buttons {
+    gap: 6px;
+    margin: 0 !important;
+}
+
+.controls-cell .view-buttons, .play-controls > span {
+    gap: 14px;
+}
+
+.view-buttons button {
+    margin: 0;
+}
+
+/* The line is right below the number, however tall the box is for a finger */
+#controls-panel .input-box {
+    margin: 0;
+    padding: 0;
+    height: 30px;
+    border: 0;
+    background: linear-gradient(var(--hidden), var(--hidden)) center calc(50% + 11px) / 100% 2px no-repeat;
+}
+
+#controls-panel .input-box:is(:hover, :focus) {
+    background-image: linear-gradient(#d43417, #d43417);
+}
+
+/* -- 2.8 Fingers: the buttons look the same and take more room, two rows on a phone -- */
+
+@media (pointer: coarse), (max-width: 600px) {
+    #controls-panel button {
+        position: relative;
+    }
+
+    #controls-panel button::after {
+        content: "";
+        position: absolute;
+        inset: -8px -7px;
+    }
+
+    #controls-panel .input-box {
+        height: 36px;
+    }
+}
+
+@media (max-width: 600px) {
+    #controls-panel {
+        width: 100%;
+        padding: 12px 14px;
+    }
+
+    .controls-row {
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .controls-cell {
+        flex-wrap: wrap;
+        gap: 6px 16px;
+    }
+
+    .controls-cell:last-child {
+        height: 36px;
+    }
+
+    #controls-panel .material-symbols-outlined {
+        font-size: 20px;
+    }
+
+    #controls-panel .input-box {
+        width: 30px;
+        font-size: 12px;
+        background-position: center calc(50% + 10px);
+    }
+
+    .view-buttons svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .bubble-container {
+        padding: 0 4px;
+    }
+
+    .new-line {
+        display: block;
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 360px) {
+    .controls-cell {
+        column-gap: 9px;
+    }
+
+    .controls-cell nobr {
+        gap: 3px;
+    }
 }
